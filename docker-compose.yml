@@ -1,0 +1,32 @@
+# Standalone deployment of the shared HHEM faithfulness scorer.
+#
+# In the Apostles/NYU setup this service is instead run from the apostles-web
+# image on the shared `apostles_default` network (see those repos' compose
+# files) so it reuses an already-built torch stack. This file builds and runs
+# it on its own for anyone who just wants the gate.
+#
+# NOTE: a host `systemctl daemon-reload` revokes the GPU device grant from a
+# running --gpus container — `docker compose restart` afterwards.
+services:
+  hhem-gate:
+    build: .
+    image: hhem-gate:latest
+    container_name: hhem-gate
+    restart: unless-stopped
+    ports:
+      - "8012:8012"
+    volumes:
+      # Persist the ~420MB model download across recreations.
+      - hhem-hf-cache:/root/.cache/huggingface
+    environment:
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  hhem-hf-cache:
